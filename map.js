@@ -131,6 +131,7 @@ function paint() {
   const all = data.people.filter(p => p.chamber === f.chamber).length
   const word = f.chamber === 'Senate' ? 'senators' : 'House members'
   $('map-count').textContent = list.length === all ? `All ${all} ${word}` : list.length ? `${list.length} of ${all} ${word} highlighted` : 'No one matches. Try fewer filters.'
+  countMore('map')
   $('map-clear').hidden = !(f.q || f.topic || f.where || f.party || f.county || f.role || f.committees.length)
   const key = (c, label) => `<li><i class="${c}"></i>${label}</li>`
   $('map-key').innerHTML = (f.color === 'party' ? key('democrat', 'Democrat') + key('republican', 'Republican')
@@ -164,7 +165,7 @@ function frame() {
     const [, x, y, room] = geo[f.chamber][id.slice(1)]
     const chair = people.get(id).committees.some(c => c.role === 'Chair' && f.committees.includes(`${f.chamber}|${c.name}`))
     if (chair) svg('circle', { class: 'lead', cx: x, cy: y, r: 11 * unit }, g)
-    if (chair || (room / unit > 9 && !covered(x, y))) svg('text', { class: chair ? 'chair' : `on-${el.getAttribute('class')}`, x, y, 'font-size': 12 * unit, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g, id.slice(1))
+    if (chair || (room / unit > 9 && !covered(x, y))) svg('text', { class: chair || id === picked ? 'chair' : `on-${el.getAttribute('class')}`, x, y, 'font-size': 12 * unit, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g, id.slice(1))
   }
   for (const [name, [x, y]] of Object.entries(geo.places)) {
     const furman = name === 'Furman'
@@ -181,7 +182,7 @@ function drawCard(f = mapFilters()) {
   const through = billsFor(p, { ...f, committees: [] })
   card.innerHTML = `<button type="button" id="map-close" aria-label="Close">Close</button>
 <h3>${esc(p.name)}</h3><p>${seat(p)}<br>${esc(p.counties)}</p>
-<p>${p.committees.map(c => `${esc(c.name)}${c.role ? ` (${esc(c.role.toLowerCase())})` : ''}`).join('; ') || 'No committees listed'}${p.ai_role ? `; <span class="flag">${esc(p.ai_role)}</span>` : ''}</p>
+<p>${p.committees.map(c => `${esc(c.name)}${c.role ? ` (${esc(c.role.toLowerCase())})` : ''}`).join('; ') || 'No committees listed'}${p.ai_role ? `; <b>${esc(p.ai_role)}</b>` : ''}</p>
 ${through.length ? `<details><summary>${plural(through.length, 'bill')} ${f.topic ? 'on this topic ' : ''}in front of their committees</summary><ul>${through.map(b => `<li>${billLink(b.bill)}</li>`).join('')}</ul></details>` : `<p>No bills ${f.topic ? 'on this topic' : 'from this list'} in front of their committees.</p>`}
 <p><a href="#${p.id}"><b>Contact details and notes</b></a></p>`
 }

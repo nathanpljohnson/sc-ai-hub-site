@@ -1,4 +1,5 @@
 const KEY = 'sc-ai-hub'
+const MEETINGS = 'sc-ai-hub-meetings'
 const STATUSES = ['To contact', 'Contacted', 'Meeting set', 'Met', 'Follow up', 'Not now']
 const AREAS = [
   ['furman', 'Represents Furman'],
@@ -48,6 +49,7 @@ function warn(text) {
   $('alert').hidden = false
 }
 
+const tel = p => `tel:${p.phone.replace(/\D/g, '')}`
 const seat = p => `${p.party[0]}, ${p.chamber} District ${p.district}`
 const onAI = p => !!p.ai_role || p.committees.some(c => c.name === REG_AI)
 const inFront = p => data.bills.filter(b => b.chamber === p.chamber && p.committees.some(c => c.name === b.committee))
@@ -56,15 +58,32 @@ const billLink = id => {
   return `<a href="#${b.key}"><b>${esc(b.bill)}</b> ${esc(b.name)}</a>`
 }
 
+const chairOf = p => p.committees.filter(c => c.role).sort((a, b) => (b.role === 'Chair') - (a.role === 'Chair'))[0]
+
+function reasons(p) {
+  const n = inFront(p).length, lead = chairOf(p)
+  return [
+    p.area === 'furman' && 'Represents Furman',
+    onAI(p) && 'On an AI committee',
+    p.sponsored.length && `Sponsors ${plural(p.sponsored.length, '2027 bill')}`,
+    n && `${plural(n, 'bill')} in front of their committees`,
+    lead && `${lead.role}, ${lead.name}`,
+  ].filter(Boolean)
+}
+
+function countMore(view) {
+  const n = [...document.querySelectorAll(`#${view}-filters .more select`)].filter(s => s.selectedIndex > 0).length
+  document.querySelector(`#${view}-filters .more summary span`).textContent = n ? ` (${n} on)` : ''
+}
+
 /* Legislators */
 
 function personRow(p) {
-  const mine = state.people[p.code]
-  const chairs = p.committees.filter(c => c.role).sort((a, b) => (b.role === 'Chair') - (a.role === 'Chair')).map(c => `${c.role}, ${c.name}`)
+  const mine = state.people[p.code], [first, ...rest] = reasons(p), stands = p.area === 'furman' || onAI(p) || p.sponsored.length
   return `<details data-person="${p.id}"><summary>
 <div><b>${esc(p.name)}</b><span>${seat(p)}</span></div>
-<div><span>${esc(p.committees.map(c => c.name).join('; ') || 'No committees listed')}</span></div>
-<div>${onAI(p) ? '<span class="flag">AI committee</span>' : ''}${chairs.length ? `<span>${esc(chairs[0])}</span>` : ''}${mine ? `<span><b>${esc(mine.status)}</b></span>` : ''}<span>${esc(p.counties)}</span></div>
+<div>${first ? `<${stands ? 'strong' : 'div'}>${esc(first)}</${stands ? 'strong' : 'div'}>${rest.length ? `<span>${esc(rest.join('. '))}</span>` : ''}` : '<span>No bills in front of their committees</span>'}</div>
+<div><span>${esc(p.counties)}</span>${mine ? `<span class="mine">Your list: ${esc(mine.status)}</span>` : ''}</div>
 </summary></details>`
 }
 
@@ -76,7 +95,7 @@ function personBody(p) {
   const front = inFront(p)
   const mine = state.people[p.code]
   const contact = [
-    p.phone && `Office: ${esc(p.phone)}`,
+    p.phone && `Office: <a href="${tel(p)}">${esc(p.phone)}</a>`,
     p.email && `Email: <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`,
     p.scheduler && `Scheduler: ${esc(p.scheduler)}`,
     esc(p.office),
@@ -86,7 +105,7 @@ function personBody(p) {
   ].filter(Boolean)
   return `<div class="body"><div>
 <h4>Contact</h4><ul>${contact.map(c => `<li>${c}</li>`).join('')}</ul>
-<h4>Committees</h4>${p.committees.length || p.ai_role ? `<ul>${p.committees.map(c => `<li>${esc(c.name)}${c.role ? ` (${esc(c.role.toLowerCase())})` : ''}</li>`).join('')}${p.ai_role ? `<li><span class="flag">${esc(p.ai_role)}</span> as of November 2026</li>` : ''}</ul>` : '<p>None listed.</p>'}
+<h4>Committees</h4>${p.committees.length || p.ai_role ? `<ul>${p.committees.map(c => `<li>${esc(c.name)}${c.role ? ` (${esc(c.role.toLowerCase())})` : ''}</li>`).join('')}${p.ai_role ? `<li><b>${esc(p.ai_role)}</b> as of November 2026</li>` : ''}</ul>` : '<p>None listed.</p>'}
 ${p.ai_past ? `<p>Last session: ${esc(p.ai_past)}. The 2027 subcommittees haven't been announced.</p>` : ''}
 <h4>2027 bills they sponsor</h4>${p.sponsored.length ? sponsorList(p.sponsored) : '<p>None on this list.</p>'}
 <h4>Bills they sponsored last session</h4>${p.past.length ? sponsorList(p.past) : '<p>None on this list.</p>'}
@@ -137,6 +156,7 @@ function drawPeople() {
     (!f.committee || p.committees.some(c => `${p.chamber}|${c.name}` === f.committee)) &&
     (!f.ai || (f.ai === 'committee' ? onAI(p) : f.ai === 'sponsor' ? p.sponsored.length : p.past.length)))
   $('people-count').textContent = list.length ? plural(list.length, 'legislator') : 'No one matches. Try fewer filters.'
+  countMore('people')
   $('people-clear').hidden = !Object.entries(f).some(([k, v]) => v && k !== 'group')
   $('people-list').innerHTML = groups(list, f.group, f.committee).filter(g => g[1].length).map(([label, ps, n]) =>
     `<section class="group"><h3>${esc(label)} <span>${plural(ps.length, 'member')}${n ? `, ${plural(n, 'bill')} from this list` : ''}</span></h3>${ps.map(personRow).join('')}</section>`).join('')
@@ -145,9 +165,10 @@ function drawPeople() {
 /* Laws and bills */
 
 function billRow(b) {
-  return `<details data-bill="${b.key}"><summary>
-<div class="law"><b><span class="num" style="display:inline">${esc(b.bill)}</span>${esc(b.name)}</b><span>${esc(b.topic)}</span></div>
-<div><span>${esc(b.kind === 'now' ? `${b.stage}: ${b.chamber} ${b.committee}` : b.outcome)}</span>${state.bills[b.key] ? '<span><b>Has notes</b></span>' : ''}</div>
+  return `<details class="bill" data-bill="${b.key}"><summary>
+<div class="num">${esc(b.bill)}</div>
+<div><b>${esc(b.name)}</b><span>${esc(b.topic)}</span></div>
+<div><span>${esc(b.kind === 'now' ? `${b.stage}: ${b.chamber} ${b.committee}` : b.outcome)}</span>${state.bills[b.key] ? '<span class="mine">Has your notes</span>' : ''}</div>
 </summary></details>`
 }
 
@@ -174,18 +195,73 @@ function drawLaws() {
     (!f.topic || b.topic === f.topic) && (!f.chamber || b.chamber === f.chamber) &&
     (!f.committee || `${b.chamber}|${b.committee}` === f.committee))
   $('laws-count').textContent = list.length ? plural(list.length, 'entry').replace('entrys', 'entries') : 'Nothing matches. Try fewer filters.'
+  countMore('laws')
   $('laws-clear').hidden = !Object.values(f).some(Boolean)
-  $('laws-list').innerHTML = [['law', 'Already law'], ['now', 'Filed for 2027–28'], ['dead', "Didn't pass last session"]].map(([k, label]) => {
+  $('laws-list').innerHTML = [['now', 'Filed for 2027–28'], ['law', 'Already law'], ['dead', "Didn't pass last session"]].map(([k, label]) => {
     const here = list.filter(b => b.kind === k)
     return here.length ? `<section class="group"><h3>${label} <span>${here.length}</span></h3>${here.map(billRow).join('')}</section>` : ''
   }).join('')
 }
 
-/* My work */
+/* Meetings */
+
+const today = () => new Date().toLocaleDateString('en-CA')
+const rank = (a, b) => (b.area === 'furman') - (a.area === 'furman') ||
+  !!(onAI(b) || b.sponsored.length) - !!(onAI(a) || a.sponsored.length) || inFront(b).length - inFront(a).length || a.last.localeCompare(b.last)
+
+function whoIsNext() {
+  const mine = p => state.people[p.code]
+  const meeting = data.people.filter(p => mine(p)?.status === 'Meeting set' && mine(p).date >= today())
+    .sort((a, b) => mine(a).date.localeCompare(mine(b).date))[0]
+  const queue = data.people.filter(p => mine(p) ? mine(p).status === STATUSES[0] : p.greenville).sort(rank)
+  return { meeting, queue: meeting ? queue : queue.slice(1), p: meeting || queue[0] }
+}
+
+function drawNext({ meeting, p }) {
+  if (!p) return $('next').replaceChildren()
+  const asks = [...new Set([...p.sponsored.map(x => x.bill), ...inFront(p).map(b => b.bill)])]
+  const call = p.phone ? `<a class="${meeting ? '' : 'btn'}" href="${tel(p)}">Call ${esc(p.phone)}</a>` : `<a class="${meeting ? '' : 'btn'}" href="${esc(p.form)}">Contact form</a>`
+  $('next').innerHTML = `<div class="wrap"><div class="say">
+<h2>${meeting ? `You meet ${esc(p.name)} ${state.people[p.code].date === today() ? 'today' : `on ${nice(state.people[p.code].date)}`}` : `Talk to ${esc(p.name)} next`}</h2>
+<p class="who">${seat(p)}. ${esc(reasons(p).slice(0, 2).join('. '))}${reasons(p).length ? '.' : ''}</p>
+<h3>Ask what would help them on AI this session${asks.length ? ', then about these bills' : ''}</h3>
+${asks.length ? `<ul>${asks.slice(0, 3).map(b => `<li>${billLink(b)}</li>`).join('')}</ul>` : '<p>No bill on this list is in front of their committees yet.</p>'}
+${asks.length > 3 ? `<p><a href="#${p.id}">See all ${asks.length} bills</a></p>` : ''}
+<div class="actions">${meeting ? `<a class="btn" href="#${p.id}">Open your notes</a>${call}<button type="button" data-mark="Met" data-code="${p.code}">Mark as met</button>`
+    : `${call}<button type="button" data-mark="Contacted" data-code="${p.code}">Mark as contacted</button><button type="button" data-mark="Not now" data-code="${p.code}">Not now</button>`}</div>
+</div></div><figure class="land"><svg id="next-map" role="img" aria-label="${esc(`${p.chamber} District ${p.district} on a map of Greenville County`)}"></svg><figcaption><a href="#map/${p.id}">${p.chamber} District ${p.district}</a></figcaption></figure>`
+  drawLand(p)
+}
+
+async function drawLand(p) {
+  await (loading ??= loadMap())
+  const board = $('next-map')
+  if (!geo || !board?.clientWidth || !board.getAttribute('aria-label').startsWith(`${p.chamber} District ${p.district} `)) return
+  board.replaceChildren()
+  svg('path', { class: 'lines', d: Object.values(geo.counties).map(c => c[0]).join('') }, board)
+  const home = svg('path', { class: 'home', d: geo.counties.Greenville[0] }, board).getBBox()
+  const seatBox = svg('path', { class: 'theirs', d: geo[p.chamber][p.district][0] }, board).getBBox()
+  const x = Math.min(home.x, seatBox.x), y = Math.min(home.y, seatBox.y)
+  const w = Math.max(home.x + home.width, seatBox.x + seatBox.width) - x, h = Math.max(home.y + home.height, seatBox.y + seatBox.height) - y
+  const pad = Math.max(w, h) * .07
+  board.setAttribute('viewBox', `${x - pad} ${y - pad} ${w + pad * 2} ${h + pad * 2}`)
+  const unit = Math.max((w + pad * 2) / board.clientWidth, (h + pad * 2) / board.clientHeight)
+  for (const name of ['Furman', 'Greenville']) {
+    const [px, py] = geo.places[name]
+    svg('circle', { class: name === 'Furman' ? 'furman' : 'city', cx: px, cy: py, r: (name === 'Furman' ? 6.5 : 3.5) * unit }, board)
+    svg('text', { x: px + 12 * unit, y: py, 'font-size': 15 * unit, 'dominant-baseline': 'central' }, board, name)
+  }
+}
 
 function drawWork() {
+  const next = whoIsNext()
+  drawNext(next)
+  $('queue').innerHTML = next.queue.length ? `<h2>${next.meeting ? 'Contact next' : 'After that'}</h2>
+<p class="quiet">Greenville County legislators and anyone on your list you haven't contacted. Order: represents Furman, then AI committee members and 2027 sponsors, then most bills in front of their committees.</p>
+${next.queue.slice(0, 6).map(personRow).join('')}
+<button type="button" id="all-greenville">See everyone from Greenville County</button>` : ''
   const mine = data.people.filter(p => state.people[p.code])
-  $('pipeline').innerHTML = mine.length ? STATUSES.map(s => {
+  $('pipeline').innerHTML = mine.length ? '<h2>Your list</h2>' + STATUSES.map(s => {
     const here = mine.filter(p => state.people[p.code].status === s)
       .sort((a, b) => (state.people[a.code].date || '9999').localeCompare(state.people[b.code].date || '9999'))
     return here.length ? `<section class="group"><h3>${s} <span>${here.length}</span></h3>${here.map(p => {
@@ -194,7 +270,7 @@ function drawWork() {
 <select data-status="${p.code}" aria-label="Status for ${esc(p.name)}">${STATUSES.map(x => `<option${x === s ? ' selected' : ''}>${x}</option>`).join('')}</select>
 <div>${esc(m.next) || '<span>No next step yet</span>'}</div></div>`
     }).join('')}</section>` : ''
-  }).join('') : `<div class="empty"><p>No one is on your list yet. Start with the two legislators who represent Furman, or open Legislators and choose "Add to my list" on anyone.</p><button type="button" class="btn" id="starter">Add Furman's two legislators</button></div>`
+  }).join('') : ''
   const order = state.tasks.map((t, i) => [t, i]).sort(([a], [b]) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'))
   $('tasks').innerHTML = order.map(([t, i]) => `<li class="${t.done ? 'done' : ''}"><label><input type="checkbox" data-task="${i}"${t.done ? ' checked' : ''}><span>${esc(t.text)}${t.due ? `<small>Due ${nice(t.due)}</small>` : ''}</span></label><button type="button" data-remove="${i}" aria-label="Delete task: ${esc(t.text)}">Delete</button></li>`).join('')
 }
@@ -218,13 +294,23 @@ function openRow(view, selector) {
   row.querySelector('summary').focus({ preventScroll: true })
 }
 
+function meetingsOn() {
+  try { return localStorage.getItem(MEETINGS) === 'on' } catch { return false }
+}
+
 function route() {
   const id = location.hash.slice(1)
+  if (id === 'mine') {
+    try { localStorage.setItem(MEETINGS, 'on') } catch { warn("Your browser isn't letting this page save, so Meetings can't be turned on here.") }
+    return location.replace(meetingsOn() ? '#work' : '#map')
+  }
+  const on = meetingsOn()
+  document.querySelector('nav [href="#work"]').hidden = !on
   const spot = id.startsWith('map/') && id.slice(4)
   if (people.has(spot) || [...bills.values()].some(b => b.kind === 'now' && b.key === spot)) openMap(spot)
   else if (people.has(id)) openRow('people', `#people-list [data-person="${id}"]`)
   else if ([...bills.values()].some(b => b.key === id)) openRow('laws', `[data-bill="${id}"]`)
-  else show(draw[id] ? id : 'work')
+  else show(draw[id] && (on || id !== 'work') ? id : on ? 'work' : 'map')
 }
 
 document.addEventListener('toggle', e => {
@@ -280,10 +366,19 @@ document.addEventListener('click', e => {
     state.tasks.splice(b.dataset.remove, 1)
     save()
     drawWork()
-  } else if (b.id === 'starter') {
-    for (const p of data.people.filter(p => p.area === 'furman')) state.people[p.code] = { status: STATUSES[0], date: '', next: '', notes: '' }
+  } else if (b.dataset.mark) {
+    const code = b.dataset.code
+    state.people[code] = { date: '', next: '', notes: '', ...state.people[code], status: b.dataset.mark }
     save()
     drawWork()
+    document.querySelector('#next h2')?.scrollIntoView({ block: 'nearest' })
+  } else if (b.id === 'hide-meetings') {
+    localStorage.removeItem(MEETINGS)
+    location.hash = 'map'
+  } else if (b.id === 'all-greenville') {
+    $('people-filters').reset()
+    $('people-filters').elements.where.value = 'greenville'
+    location.hash = 'people'
   } else if (b.id === 'people-clear' || b.id === 'laws-clear') {
     const view = b.id.split('-')[0], form = $(`${view}-filters`), group = form.elements.group?.value
     form.reset()
@@ -360,7 +455,11 @@ async function start() {
   $('people-note').textContent = 'Distance means part of the district lies within that range of campus.'
   $('dates').textContent = `Legislators checked ${nice(data.members_checked)}. Bill status checked ${nice(data.bills_checked)}.`
   setUpMap()
-  window.addEventListener('hashchange', route)
+  new ResizeObserver(() => { if (!$('view-work').hidden && $('next-map')) drawLand(whoIsNext().p) }).observe($('next'))
+  window.addEventListener('hashchange', () => {
+    if (draw[location.hash.slice(1)]) scrollTo(0, 0)
+    route()
+  })
   route()
 }
 start()
