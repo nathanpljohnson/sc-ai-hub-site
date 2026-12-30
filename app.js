@@ -438,7 +438,7 @@ window.addEventListener('storage', e => {
 
 async function start() {
   try {
-    const r = await fetch('data.json')
+    const r = await fetch('data.json', { cache: 'no-cache' })
     if (!r.ok) throw new Error(r.status)
     data = await r.json()
   } catch {

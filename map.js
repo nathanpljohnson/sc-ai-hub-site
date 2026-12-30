@@ -233,7 +233,7 @@ function pick(id) {
 
 async function loadMap() {
   try {
-    const r = await fetch('map.json')
+    const r = await fetch('map.json', { cache: 'no-cache' })
     if (!r.ok) throw new Error(r.status)
     geo = await r.json()
     buildMap()
