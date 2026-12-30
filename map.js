@@ -68,7 +68,7 @@ const FACETS = [
   ['topic', 'Bill topic', () => [...new Set([...bills.values()].map(b => b.topic))].sort((a, b) => a.startsWith('Other') - b.startsWith('Other') || a.localeCompare(b)).map(t => [t, t])],
   ['county', 'County', () => [...new Set(data.people.flatMap(counties))].sort().map(c => [c, c])],
   ['party', 'Party', () => [['Democrat', 'Democrat'], ['Republican', 'Republican']]],
-  ['role', 'Role', () => [['chair', 'Chair or vice chair'], ['ai', 'On an AI committee'], ['mine', 'On my list']]],
+  ['role', 'Role', () => [['chair', 'Chair or vice chair'], ['ai', 'On an SI committee'], ['mine', 'On my list']]],
   ['com', 'Committee'],
 ]
 const OPEN = ['how', 'furman', 'com']
@@ -121,7 +121,7 @@ function buildCommittees(chamber) {
   const list = committees().filter(c => c.chamber === chamber)
   const row = c => {
     const here = data.bills.filter(b => `${b.chamber}|${b.committee}` === c.key), local = data.people.filter(p => p.greenville && sits(p, c.key)).length
-    const note = c.name === REG_AI && !here.length ? "The House's AI committee. No bills yet. " : here.length ? `${plural(here.length, 'bill')}, ` : ''
+    const note = c.name === REG_AI && !here.length ? "The House's SI committee. No bills yet. " : here.length ? `${plural(here.length, 'bill')}, ` : ''
     return option('com', c.key, c.name, `<small>${note}${plural(local, 'member')} from Greenville County</small>`) +
       (here.length ? `<ul class="through">${here.map(b => `<li>${billLink(b.bill)}</li>`).join('')}</ul>` : '') + '</li>'
   }
@@ -142,7 +142,7 @@ function drawFacets(f) {
   for (const [name] of FACETS) $(`facet-${name}`).previousElementSibling.querySelector('span').textContent = f[name].length ? ` (${f[name].length} on)` : ''
   const on = [...document.querySelectorAll('#map-facets input:checked')]
   $('map-chips').innerHTML = on.map(b => `<button type="button" data-name="${b.name}" data-value="${esc(b.value)}" aria-label="Remove filter: ${esc(b.dataset.label)}">${esc(b.dataset.label)} <span aria-hidden="true">×</span></button>`).join('')
-  document.querySelector('#map-panel > summary').textContent = on.length ? `Filters (${on.length} on)` : 'Filters'
+  document.querySelector('#map-panel > summary').textContent = on.length ? `Map filters (${on.length} active)` : 'Map filters'
 }
 
 const linkWords = links => Object.entries(HOW).map(([how, label]) => {

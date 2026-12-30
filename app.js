@@ -68,7 +68,7 @@ function reasons(p) {
   const n = inFront(p).length, lead = chairOf(p)
   return [
     p.area === 'furman' && 'Represents Furman',
-    onAI(p) && 'On an AI committee',
+    onAI(p) && 'On an SI committee',
     p.sponsored.length && `Sponsors ${plural(p.sponsored.length, '2027 bill')}`,
     n && `${plural(n, 'bill')} in front of their committees`,
     p.alum && 'Furman graduate',
@@ -199,7 +199,7 @@ function drawLaws() {
   const list = [...bills.values()].filter(b => words.every(w => b.hay.includes(w)) && (!f.kind || b.kind === f.kind) &&
     (!f.topic || b.topic === f.topic) && (!f.chamber || b.chamber === f.chamber) &&
     (!f.committee || `${b.chamber}|${b.committee}` === f.committee))
-  $('laws-count').textContent = list.length ? plural(list.length, 'entry').replace('entrys', 'entries') : 'Nothing matches. Try fewer filters.'
+  $('laws-count').textContent = list.length ? plural(list.length, 'bill') : 'Nothing matches. Try fewer filters.'
   countMore('laws')
   $('laws-clear').hidden = !Object.values(f).some(Boolean)
   $('laws-list').innerHTML = [['now', 'Filed for 2027–28'], ['law', 'Already law'], ['dead', "Didn't pass last session"]].map(([k, label]) => {
@@ -229,7 +229,7 @@ function drawNext({ meeting, p }) {
   $('next').innerHTML = `<div class="wrap"><div class="say">
 <h2>${meeting ? `You meet ${esc(p.name)} ${state.people[p.code].date === today() ? 'today' : `on ${nice(state.people[p.code].date)}`}` : `Talk to ${esc(p.name)} next`}</h2>
 <p class="who">${seat(p)}. ${esc(reasons(p).slice(0, 2).join('. '))}${reasons(p).length ? '.' : ''}</p>
-<h3>Ask what would help them on AI this session${asks.length ? ', then about these bills' : ''}</h3>
+<h3>Ask what would help them with SI this session${asks.length ? ', then about these bills' : ''}</h3>
 ${asks.length ? `<ul>${asks.slice(0, 3).map(b => `<li>${billLink(b)}</li>`).join('')}</ul>` : '<p>No bill on this list is in front of their committees yet.</p>'}
 ${asks.length > 3 ? `<p><a href="#${p.id}">See all ${asks.length} bills</a></p>` : ''}
 <div class="actions">${meeting ? `<a class="btn" href="#${p.id}">Open your notes</a>${call}<button type="button" data-mark="Met" data-code="${p.code}">Mark as met</button>`
@@ -262,7 +262,7 @@ function drawWork() {
   const next = whoIsNext()
   drawNext(next)
   $('queue').innerHTML = next.queue.length ? `<h2>${next.meeting ? 'Contact next' : 'After that'}</h2>
-<p class="quiet">Greenville County legislators and anyone on your list you haven't contacted. Order: represents Furman, then AI committee members and 2027 sponsors, then most bills in front of their committees.</p>
+<p class="quiet">Greenville County legislators and anyone on your list you haven't contacted. Order: represents Furman, then SI committee members and 2027 sponsors, then most bills in front of their committees.</p>
 ${next.queue.slice(0, 6).map(p => personRow(p)).join('')}
 <button type="button" id="all-greenville">See everyone from Greenville County</button>` : ''
   const mine = data.people.filter(p => state.people[p.code])
@@ -277,6 +277,7 @@ ${next.queue.slice(0, 6).map(p => personRow(p)).join('')}
     }).join('')}</section>` : ''
   }).join('') : ''
   const order = state.tasks.map((t, i) => [t, i]).sort(([a], [b]) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'))
+  $('task-empty').hidden = order.length > 0
   $('tasks').innerHTML = order.map(([t, i]) => `<li class="${t.done ? 'done' : ''}"><label><input type="checkbox" data-task="${i}"${t.done ? ' checked' : ''}><span>${esc(t.text)}${t.due ? `<small>Due ${nice(t.due)}</small>` : ''}</span></label><button type="button" data-remove="${i}" aria-label="Delete task: ${esc(t.text)}">Delete</button></li>`).join('')
 }
 
@@ -368,9 +369,11 @@ document.addEventListener('click', e => {
     setPressed(form, !mine)
     save()
   } else if (b.dataset.remove) {
+    if (!confirm('Delete this task?')) return
     state.tasks.splice(b.dataset.remove, 1)
     save()
     drawWork()
+    $('task-text').focus()
   } else if (b.dataset.mark) {
     const code = b.dataset.code
     state.people[code] = { date: '', next: '', notes: '', ...state.people[code], status: b.dataset.mark }
@@ -437,12 +440,15 @@ window.addEventListener('storage', e => {
 })
 
 async function start() {
+  $('loading').hidden = false
   try {
     const r = await fetch('data.json', { cache: 'no-cache' })
     if (!r.ok) throw new Error(r.status)
     data = await r.json()
   } catch {
     return warn("The legislator and bill data didn't load. Check your connection and reload the page.")
+  } finally {
+    $('loading').hidden = true
   }
   const all = [...data.bills.map(b => ({ ...b, kind: 'now', key: slug(b.bill) })),
     ...data.past.map(b => ({ ...b, topic: TOPICS[b.topic] || b.topic, kind: b.outcome.startsWith('Became law') ? 'law' : 'dead', key: 'old-' + slug(b.bill), chamber: b.bill[0] === 'S' ? 'Senate' : 'House' }))]
@@ -462,6 +468,7 @@ async function start() {
   setUpMap()
   new ResizeObserver(() => { if (!$('view-work').hidden && $('next-map')) drawLand(whoIsNext().p) }).observe($('next'))
   window.addEventListener('hashchange', () => {
+    if (location.hash === '#main') return
     if (draw[location.hash.slice(1)]) scrollTo(0, 0)
     route()
   })

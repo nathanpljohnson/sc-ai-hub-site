@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>SC AI Project Hub</title>
+<title>South Carolina Policy Hub</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23162a25%27/%3E%3Ctext x=%2716%27 y=%2722%27 text-anchor=%27middle%27 font-family=%27Georgia%27 font-size=%2716%27 fill=%27%23faf9f3%27%3ESC%3C/text%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
-<link rel="stylesheet" href="style.css?v=753c5a31">
+<link rel="stylesheet" href="style.css?v=field-guide-1">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-<h1>SC AI Project Hub</h1>
+<a class="wordmark" href="#map">South Carolina <span>Policy Hub</span></a>
 <nav aria-label="Sections">
 <a href="#work" hidden>Meetings</a>
 <a href="#map">Map</a>
@@ -20,10 +22,13 @@
 <a href="#laws">Bills</a>
 </nav>
 </div></header>
-<main>
+<main id="main" tabindex="-1">
+<p id="loading" class="wrap" role="status" hidden>Loading legislator and bill data…</p>
+<noscript><p class="wrap">Enable JavaScript to explore the map and bill index.</p></noscript>
 <p id="alert" class="wrap" role="alert" hidden></p>
 
 <section id="view-work" hidden>
+<header class="wrap view-head"><div><h1>Meetings</h1><p>Your outreach, notes, and tasks for this project.</p></div></header>
 <div id="next"></div>
 <div class="wrap cols">
 <div>
@@ -37,6 +42,7 @@
 <label>Due (optional)<input id="task-due" type="date"></label>
 <button class="btn">Add task</button>
 </form>
+<p id="task-empty" class="quiet" hidden>No tasks yet.</p>
 <ul id="tasks"></ul>
 <details class="plain"><summary>Back up your notes</summary>
 <p class="quiet">Your notes and tasks are saved only in this browser. They are not on the website, so nobody with the link can see them. Download a backup to keep them safe or move them to another device.</p>
@@ -48,10 +54,15 @@
 </section>
 
 <section id="view-map" class="wrap" hidden>
-<h2>District map</h2>
+<header class="view-head">
+<div>
+<h1>District map</h1>
+<p>Explore South Carolina’s legislative districts and their ties to SI bills.</p>
+</div>
+</header>
 <div class="mapcols">
-<details class="plain side" id="map-panel" open><summary>Filters</summary>
-<form id="map-filters" role="search">
+<details class="plain side" id="map-panel" open><summary>Map filters</summary>
+<form id="map-filters" role="search" aria-label="Map filters">
 <fieldset><legend>Districts</legend><label><input type="radio" name="chamber" value="Senate" checked>Senate</label><label><input type="radio" name="chamber" value="House">House</label></fieldset>
 <fieldset><legend>Bills from</legend><label><input type="radio" name="session" value="now" checked>2027–28</label><label><input type="radio" name="session" value="past">Last session</label><label><input type="radio" name="session" value="both">Both</label></fieldset>
 <label>Search<input type="search" name="q" placeholder="name, district, bill"></label>
@@ -64,15 +75,15 @@
 <label>Color by<select name="color" form="map-filters"><option value="bills">Number of bills</option><option value="party">Party</option></select></label></div>
 <div class="board"><svg id="map-svg" role="img" aria-label="Map of South Carolina legislative districts. The same members are listed below the map."></svg>
 <div id="map-tip" hidden></div><div id="map-card" hidden></div></div>
-<ul id="map-key"></ul>
+<ul id="map-key" aria-label="Map legend"></ul>
+<p class="map-source">District boundaries from the U.S. Census Bureau. Thin lines mark counties.</p>
 <div id="map-list"></div>
 </div>
 </div>
-<p class="quiet">District lines come from the U.S. Census Bureau. Thin dark lines are counties.</p>
 </section>
 
 <section id="view-people" class="wrap" hidden>
-<h2>Legislators</h2>
+<header class="view-head"><div><h1>Legislators</h1><p>Find members by district, committee, or proximity to Furman.</p></div></header>
 <form class="filters" id="people-filters" role="search">
 <label class="grow">Search<input type="search" name="q" placeholder="name, county, district, H.3569"></label>
 <label>Sort into<select name="group">
@@ -94,7 +105,7 @@
 <label>Chamber<select name="chamber"><option value="">Both</option><option>House</option><option>Senate</option></select></label>
 <label>Committee<select name="committee"><option value="">All committees</option></select></label>
 <label>Party<select name="party"><option value="">All</option><option>Democrat</option><option>Republican</option></select></label>
-<label>AI role<select name="ai"><option value="">Anyone</option><option value="committee">On an AI committee now</option><option value="sponsor">Sponsors a 2027 bill here</option><option value="past">Sponsored one last session</option></select></label>
+<label>SI role<select name="ai"><option value="">Anyone</option><option value="committee">On an SI committee now</option><option value="sponsor">Sponsors a 2027 bill here</option><option value="past">Sponsored one last session</option></select></label>
 </div></details>
 </form>
 <p class="count"><span id="people-count" aria-live="polite"></span> <button type="button" id="people-clear" hidden>Clear filters</button></p>
@@ -103,7 +114,7 @@
 </section>
 
 <section id="view-laws" class="wrap" hidden>
-<h2>Bills and laws</h2>
+<header class="view-head"><div><h1>Bills and laws</h1><p>Track SI legislation by topic, committee, and outcome.</p></div></header>
 <form class="filters" id="laws-filters" role="search">
 <label class="grow">Search<input type="search" name="q" placeholder="chatbot, S.66, Judiciary"></label>
 <label>Show<select name="kind"><option value="">Everything</option><option value="now">Filed for 2027–28</option><option value="law">Already law</option><option value="dead">Didn't pass last session</option></select></label>
@@ -119,9 +130,9 @@
 </main>
 <footer><div class="wrap">
 <p id="dates"></p>
-<p>Bill summaries are a plain-English reading of each bill, not legal advice. Members, committees, sponsors and status come from <a href="https://www.scstatehouse.gov">scstatehouse.gov</a>. See also the public <a href="https://nathanpljohnson.github.io/sc-ai-bill-tracker/">South Carolina AI Bill Tracker</a>.</p>
+<p>Bill summaries are a plain-English reading of each bill, not legal advice. Members, committees, sponsors and status come from <a href="https://www.scstatehouse.gov">scstatehouse.gov</a>. See also the public <a href="https://nathanpljohnson.github.io/sc-ai-bill-tracker/">South Carolina SI Bill Tracker</a>.</p>
 </div></footer>
-<script src="map.js?v=753c5a31"></script>
-<script src="app.js?v=753c5a31"></script>
+<script src="map.js?v=field-guide-1"></script>
+<script src="app.js?v=field-guide-1"></script>
 </body>
 </html>
