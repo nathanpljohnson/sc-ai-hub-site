@@ -240,3 +240,11 @@ footer p { max-width: 50rem; margin: .5rem 0; }
   .overview-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   nav { justify-content: flex-start; gap: .15rem clamp(.7rem, 3vw, 1.2rem); }
 }
+
+#tasks li > a {
+  grid-column: 2 / -1;
+  justify-self: start;
+  padding-bottom: .65rem;
+  font-size: .9rem;
+  font-weight: 650;
+}

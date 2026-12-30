@@ -158,7 +158,7 @@ function drawPeople() {
   const f = Object.fromEntries(new FormData($('people-filters')))
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean)
   const list = data.people.filter(p => words.every(w => p.hay.includes(w)) && inPlace(p, f.where) &&
-    (!f.chamber || p.chamber === f.chamber) && (!f.party || p.party === f.party) &&
+    (!f.alumni || p.alum) && (!f.chamber || p.chamber === f.chamber) && (!f.party || p.party === f.party) &&
     (!f.committee || p.committees.some(c => `${p.chamber}|${c.name}` === f.committee)) &&
     (!f.ai || (f.ai === 'committee' ? onAI(p) : f.ai === 'sponsor' ? p.sponsored.length : p.past.length)))
   $('people-count').textContent = list.length ? plural(list.length, 'legislator') : 'No one matches. Try fewer filters.'
@@ -319,7 +319,12 @@ function drawTasks() {
   $('task-import-list').innerHTML = pendingTasks.map(text => `<li>${esc(text)}</li>`).join('')
   const order = state.tasks.map((t, i) => [t, i]).sort(([a], [b]) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'))
   $('task-empty').hidden = order.length > 0
-  $('tasks').innerHTML = order.map(([t, i]) => `<li class="${t.done ? 'done' : ''}"><label><input type="checkbox" data-task="${i}"${t.done ? ' checked' : ''}><span>${esc(t.text)}${t.due ? `<small>Due ${nice(t.due)}</small>` : ''}</span></label><button type="button" data-remove="${i}" aria-label="Delete task: ${esc(t.text)}">Delete</button></li>`).join('')
+  $('tasks').innerHTML = order.map(([t, i]) => {
+    const text = t.text.toLowerCase()
+    const link = text.includes('furman graduates in the legislature') ? '<a href="#people/furman-grads">Furman graduate contacts</a>' :
+      text.includes('legislators in my area') ? '<a href="#people/greenville">Greenville County contacts</a>' : ''
+    return `<li class="${t.done ? 'done' : ''}"><label><input type="checkbox" data-task="${i}"${t.done ? ' checked' : ''}><span>${esc(t.text)}${t.due ? `<small>Due ${nice(t.due)}</small>` : ''}</span></label><button type="button" data-remove="${i}" aria-label="Delete task: ${esc(t.text)}">Delete</button>${link}</li>`
+  }).join('')
 }
 
 /* Moving around */
@@ -345,7 +350,11 @@ function meetingsOn() {
   try { return localStorage.getItem(MEETINGS) === 'on' } catch { return false }
 }
 
+let lastRoute = ''
+
 function route() {
+  const previousRoute = lastRoute
+  lastRoute = location.hash
   const id = location.hash.slice(1)
   if (id === 'mine') {
     try { localStorage.setItem(MEETINGS, 'on') } catch { warn("Your browser isn't letting this page save, so Meetings can't be turned on here.") }
@@ -368,11 +377,26 @@ function route() {
     return
   }
   pendingTasks = []
+  if (id === 'people/furman-grads' || id === 'people/greenville') {
+    const form = $('people-filters')
+    form.reset()
+    const alumni = id === 'people/furman-grads'
+    form.elements.alumni.value = alumni ? 'yes' : ''
+    form.elements.where.value = alumni ? '' : 'greenville'
+    form.querySelector('.more').open = alumni
+    show('people')
+    scrollTo(0, 0)
+    $('view-people').querySelector('h1').focus({ preventScroll: true })
+    return
+  }
   const spot = id.startsWith('map/') && id.slice(4)
   if (people.has(spot) || [...bills.values()].some(b => b.kind === 'now' && b.key === spot)) openMap(spot)
   else if (people.has(id)) openRow('people', `#people-list [data-person="${id}"]`)
   else if ([...bills.values()].some(b => b.key === id)) openRow('laws', `[data-bill="${id}"]`)
-  else show(draw[id] && (on || id !== 'work') ? id : 'overview')
+  else {
+    if (id === 'people' && ['#people/furman-grads', '#people/greenville'].includes(previousRoute)) $('people-filters').reset()
+    show(draw[id] && (on || id !== 'work') ? id : 'overview')
+  }
 }
 
 document.addEventListener('toggle', e => {
