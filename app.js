@@ -8,6 +8,10 @@ const AREAS = [
   ['around', 'Within 20 miles of Furman'],
   ['else', 'Rest of South Carolina'],
 ]
+const TOPICS = {
+  'Surveillance / ALPR': 'License plate readers', 'Consumer / general': 'Consumer protection',
+  'Government use / rights': 'Government use & rights', 'Infrastructure / compute': 'Computing rights',
+}
 const REG_AI = 'Regulations, AI and Cybersecurity'
 const $ = id => document.getElementById(id)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -67,6 +71,7 @@ function reasons(p) {
     onAI(p) && 'On an AI committee',
     p.sponsored.length && `Sponsors ${plural(p.sponsored.length, '2027 bill')}`,
     n && `${plural(n, 'bill')} in front of their committees`,
+    p.alum && 'Furman graduate',
     lead && `${lead.role}, ${lead.name}`,
   ].filter(Boolean)
 }
@@ -78,8 +83,8 @@ function countMore(view) {
 
 /* Legislators */
 
-function personRow(p) {
-  const mine = state.people[p.code], [first, ...rest] = reasons(p), stands = p.area === 'furman' || onAI(p) || p.sponsored.length
+function personRow(p, why) {
+  const mine = state.people[p.code], [first, ...rest] = why ? [why] : reasons(p), stands = !why && (p.area === 'furman' || onAI(p) || p.sponsored.length)
   return `<details data-person="${p.id}"><summary>
 <div><b>${esc(p.name)}</b><span>${seat(p)}</span></div>
 <div>${first ? `<${stands ? 'strong' : 'div'}>${esc(first)}</${stands ? 'strong' : 'div'}>${rest.length ? `<span>${esc(rest.join('. '))}</span>` : ''}` : '<span>No bills in front of their committees</span>'}</div>
@@ -159,7 +164,7 @@ function drawPeople() {
   countMore('people')
   $('people-clear').hidden = !Object.entries(f).some(([k, v]) => v && k !== 'group')
   $('people-list').innerHTML = groups(list, f.group, f.committee).filter(g => g[1].length).map(([label, ps, n]) =>
-    `<section class="group"><h3>${esc(label)} <span>${plural(ps.length, 'member')}${n ? `, ${plural(n, 'bill')} from this list` : ''}</span></h3>${ps.map(personRow).join('')}</section>`).join('')
+    `<section class="group"><h3>${esc(label)} <span>${plural(ps.length, 'member')}${n ? `, ${plural(n, 'bill')} from this list` : ''}</span></h3>${ps.map(p => personRow(p)).join('')}</section>`).join('')
 }
 
 /* Laws and bills */
@@ -258,7 +263,7 @@ function drawWork() {
   drawNext(next)
   $('queue').innerHTML = next.queue.length ? `<h2>${next.meeting ? 'Contact next' : 'After that'}</h2>
 <p class="quiet">Greenville County legislators and anyone on your list you haven't contacted. Order: represents Furman, then AI committee members and 2027 sponsors, then most bills in front of their committees.</p>
-${next.queue.slice(0, 6).map(personRow).join('')}
+${next.queue.slice(0, 6).map(p => personRow(p)).join('')}
 <button type="button" id="all-greenville">See everyone from Greenville County</button>` : ''
   const mine = data.people.filter(p => state.people[p.code])
   $('pipeline').innerHTML = mine.length ? '<h2>Your list</h2>' + STATUSES.map(s => {
@@ -440,7 +445,7 @@ async function start() {
     return warn("The legislator and bill data didn't load. Check your connection and reload the page.")
   }
   const all = [...data.bills.map(b => ({ ...b, kind: 'now', key: slug(b.bill) })),
-    ...data.past.map(b => ({ ...b, kind: b.outcome.startsWith('Became law') ? 'law' : 'dead', key: 'old-' + slug(b.bill), chamber: b.bill[0] === 'S' ? 'Senate' : 'House' }))]
+    ...data.past.map(b => ({ ...b, topic: TOPICS[b.topic] || b.topic, kind: b.outcome.startsWith('Became law') ? 'law' : 'dead', key: 'old-' + slug(b.bill), chamber: b.bill[0] === 'S' ? 'Senate' : 'House' }))]
   bills = new Map(all.map(b => [b.bill, b]))
   for (const b of all) b.hay = [b.bill, slug(b.bill), b.name, b.what, b.topic, b.committee, b.outcome, ...(b.miss || []), ...b.sponsors.map(s => s.name)].join(' ').toLowerCase()
   for (const p of data.people) {

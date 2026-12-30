@@ -49,35 +49,25 @@
 
 <section id="view-map" class="wrap" hidden>
 <h2>District map</h2>
-<form class="filters" id="map-filters" role="search">
-<fieldset><legend>Districts</legend><label><input type="radio" name="chamber" value="Senate" checked>Senate</label><label><input type="radio" name="chamber" value="House">House</label></fieldset>
-<label>Search<input type="search" name="q" placeholder="name, district, H.3569"></label>
-<label>Bill topic<select name="topic"><option value="">All topics</option></select></label>
-<label>Location<select name="where"><option value="">Whole state</option>
-<option value="furman">Represents Furman</option>
-<option value="near">Within 10 miles of Furman</option>
-<option value="around">Within 20 miles of Furman</option>
-<option value="greenville">Greenville County</option></select></label>
-<details class="plain more"><summary>More filters<span></span></summary><div>
-<label>County<select name="county"><option value="">All counties</option></select></label>
-<label>Party<select name="party"><option value="">All</option><option>Democrat</option><option>Republican</option></select></label>
-<label>Role<select name="role"><option value="">Anyone</option><option value="chair">Chairs and vice chairs</option><option value="committee">On an AI committee now</option><option value="sponsor">Sponsors a 2027 bill here</option><option value="mine">On my list</option></select></label>
-<label>Color by<select name="color"><option value="bills">Number of bills</option><option value="party">Party</option></select></label>
-</div></details>
-</form>
-<p class="count"><span id="map-count" aria-live="polite"></span> <button type="button" id="map-clear" hidden>Clear filters</button></p>
 <div class="mapcols">
-<div class="side"><h3>Committees to watch</h3>
-<p class="quiet">Most bills first. Check one to highlight its members' districts and see its bills.</p>
-<div id="map-committees"></div></div>
+<details class="plain side" id="map-panel" open><summary>Filters</summary>
+<form id="map-filters" role="search">
+<fieldset><legend>Districts</legend><label><input type="radio" name="chamber" value="Senate" checked>Senate</label><label><input type="radio" name="chamber" value="House">House</label></fieldset>
+<fieldset><legend>Bills from</legend><label><input type="radio" name="session" value="now" checked>2027–28</label><label><input type="radio" name="session" value="past">Last session</label><label><input type="radio" name="session" value="both">Both</label></fieldset>
+<label>Search<input type="search" name="q" placeholder="name, district, bill"></label>
+<div id="map-facets"></div>
+</form></details>
 <div class="stage">
-<div class="tools"><label>Zoom to<select id="map-go"><option value="">Choose an area</option><option>Whole state</option></select></label><button type="button" id="map-in" aria-label="Zoom in">+</button><button type="button" id="map-out" aria-label="Zoom out">−</button></div>
+<p class="count"><span id="map-count" aria-live="polite"></span> <button type="button" id="map-clear" hidden>Clear filters</button></p>
+<div id="map-chips"></div>
+<div class="tools"><label>Zoom to<select id="map-go"><option value="">Choose an area</option><option>Whole state</option></select></label><button type="button" id="map-in" aria-label="Zoom in">+</button><button type="button" id="map-out" aria-label="Zoom out">−</button>
+<label>Color by<select name="color" form="map-filters"><option value="bills">Number of bills</option><option value="party">Party</option></select></label></div>
 <div class="board"><svg id="map-svg" role="img" aria-label="Map of South Carolina legislative districts. The same members are listed below the map."></svg>
 <div id="map-tip" hidden></div><div id="map-card" hidden></div></div>
 <ul id="map-key"></ul>
-</div>
-</div>
 <div id="map-list"></div>
+</div>
+</div>
 <p class="quiet">District lines come from the U.S. Census Bureau. Thin dark lines are counties.</p>
 </section>
 

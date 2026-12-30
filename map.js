@@ -59,85 +59,120 @@ function zoomTo(list) {
   look((left + right) / 2, (top + bottom) / 2, Math.max(right - left, (bottom - top) / shape()) * 1.15)
 }
 
-function uncheck() {
-  for (const c of document.querySelectorAll('[name=com]')) c.checked = false
+/* Filters. Boxes checked in one section widen the search; different sections narrow it. */
+
+const HOW = { intro: 'Introduced', co: 'Cosponsored', front: 'In front of their committee' }
+const FACETS = [
+  ['how', 'Connection to a bill', () => [['intro', 'Introduced it'], ['co', 'Cosponsored it'], ['front', "It's in front of their committee"]]],
+  ['furman', 'Furman connection', () => [['furman', 'Represents Furman'], ['alum', 'Went to Furman'], ['near', 'District within 10 miles'], ['around', 'District within 20 miles']]],
+  ['topic', 'Bill topic', () => [...new Set([...bills.values()].map(b => b.topic))].sort((a, b) => a.startsWith('Other') - b.startsWith('Other') || a.localeCompare(b)).map(t => [t, t])],
+  ['county', 'County', () => [...new Set(data.people.flatMap(counties))].sort().map(c => [c, c])],
+  ['party', 'Party', () => [['Democrat', 'Democrat'], ['Republican', 'Republican']]],
+  ['role', 'Role', () => [['chair', 'Chair or vice chair'], ['ai', 'On an AI committee'], ['mine', 'On my list']]],
+  ['com', 'Committee'],
+]
+const OPEN = ['how', 'furman', 'com']
+const sits = (p, key) => p.committees.some(c => `${p.chamber}|${c.name}` === key)
+const TESTS = {
+  com: sits,
+  furman: (p, v) => v === 'alum' ? p.alum : inPlace(p, v),
+  county: (p, v) => counties(p).includes(v),
+  party: (p, v) => p.party === v,
+  role: (p, v, f) => v === 'ai' ? onAI(p) : v === 'mine' ? state.people[p.code] :
+    p.committees.some(c => /chair/i.test(c.role) && (!f.com.length || f.com.includes(`${p.chamber}|${c.name}`))),
 }
 
 function mapFilters() {
-  const form = new FormData($('map-filters'))
-  return { ...Object.fromEntries(form), committees: form.getAll('com') }
+  const form = new FormData($('map-filters')), f = Object.fromEntries(form)
+  for (const [name] of FACETS) f[name] = form.getAll(name)
+  f.words = f.q.toLowerCase().split(/\s+/).filter(Boolean)
+  return f
 }
 
-const onTopic = f => data.bills.filter(b => !f.topic || b.topic === f.topic)
-const sits = (p, key) => p.committees.some(c => `${p.chamber}|${c.name}` === key)
-const billsFor = (p, f) => onTopic(f).filter(b => {
-  const key = `${b.chamber}|${b.committee}`
-  return sits(p, key) && (!f.committees.length || f.committees.includes(key))
-})
+const says = (text, f) => f.words.every(w => text.includes(w))
 
-function mapMatches(f) {
-  const words = f.q.toLowerCase().split(/\s+/).filter(Boolean)
-  const roles = {
-    chair: p => p.committees.some(c => /chair/i.test(c.role) && (!f.committees.length || f.committees.includes(`${p.chamber}|${c.name}`))),
-    committee: onAI,
-    sponsor: p => p.sponsored.some(s => !f.topic || bills.get(s.bill).topic === f.topic),
-    mine: p => state.people[p.code],
-  }
-  return data.people.filter(p => p.chamber === f.chamber && words.every(w => p.hay.includes(w)) && inPlace(p, f.where) &&
-    (!f.party || p.party === f.party) && (!f.county || counties(p).includes(f.county)) &&
-    (!f.committees.length || f.committees.some(key => sits(p, key))) &&
-    (!f.topic || f.role === 'sponsor' || billsFor(p, f).length) && (!f.role || roles[f.role](p)))
-    .sort((a, b) => a.district - b.district)
+function linksFor(p, f) {
+  const named = says(p.who, f)
+  return p.links.filter(({ b, how, text }) => (f.session === 'both' || (b.kind === 'now') === (f.session === 'now')) &&
+    (!f.how.length || f.how.includes(how)) && (!f.topic.length || f.topic.includes(b.topic)) &&
+    (how !== 'front' || !f.com.length || f.com.includes(`${b.chamber}|${b.committee}`)) && (named || says(text, f)))
+}
+const countBills = links => new Set(links.map(l => l.b.key)).size
+
+function matches(p, f) {
+  if (p.chamber !== f.chamber) return false
+  for (const name in TESTS) if (f[name].length && !f[name].some(v => TESTS[name](p, v, f))) return false
+  return !(f.how.length || f.topic.length || !says(p.who, f)) || linksFor(p, f).length > 0
 }
 
-/* Committee list */
+const mapMatches = f => data.people.filter(p => matches(p, f)).sort((a, b) => a.district - b.district)
 
-function drawCommittees(f) {
-  const now = `${f.chamber}|${f.topic}`
-  if (listedFor === now) return
-  listedFor = now
-  const rows = committees().filter(c => c.chamber === f.chamber).map(c => {
-    const members = data.people.filter(p => sits(p, c.key))
-    return { ...c, here: onTopic(f).filter(b => `${b.chamber}|${b.committee}` === c.key), size: members.length, local: members.filter(p => p.greenville).length }
-  }).sort((a, b) => b.here.length - a.here.length || a.name.localeCompare(b.name))
-  const good = c => c.here.length || (c.name === REG_AI && !f.topic)
+const option = (name, value, label, more = '') => `<li><label><input type="checkbox" name="${name}" value="${esc(value)}" data-label="${esc(label)}"><span>${esc(label)}${more}</span><small class="n"></small></label>`
+
+function buildFacets() {
+  $('map-facets').innerHTML = FACETS.map(([name, title, options]) => `<details class="facet"${OPEN.includes(name) ? ' open' : ''}><summary>${title}<span></span></summary>
+<div id="facet-${name}">${options ? `<ul class="watch">${options().map(([v, label]) => option(name, v, label) + '</li>').join('')}</ul>` : ''}</div></details>`).join('')
+  $('facet-how').insertAdjacentHTML('beforeend', '<p class="quiet" id="how-note"></p>')
+}
+
+function buildCommittees(chamber) {
+  if (listedFor === chamber) return
+  listedFor = chamber
+  const list = committees().filter(c => c.chamber === chamber)
   const row = c => {
-    const topics = Object.entries(c.here.reduce((n, b) => ({ ...n, [b.topic]: (n[b.topic] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1])
-    const why = c.here.length ? topics.slice(0, 3).map(([t, n]) => `${t} (${n})`).join(', ') + (topics.length > 3 ? ' and more' : '')
-      : c.name === REG_AI ? "The House's AI committee. No bill on this list has been sent to it yet." : ''
-    return `<li><label><input type="checkbox" name="com" form="map-filters" value="${esc(c.key)}"${f.committees.includes(c.key) ? ' checked' : ''}>
-<span><b>${esc(c.name)}</b>${c.here.length ? ` <span class="tally">${plural(c.here.length, 'bill')}</span>` : ''}
-${why ? `<small>${esc(why)}</small>` : ''}<small>${plural(c.size, 'member')}, ${c.local} from Greenville County</small></span></label>
-${c.here.length ? `<ul class="through">${c.here.map(b => `<li>${billLink(b.bill)}</li>`).join('')}</ul>` : ''}</li>`
+    const here = data.bills.filter(b => `${b.chamber}|${b.committee}` === c.key), local = data.people.filter(p => p.greenville && sits(p, c.key)).length
+    const note = c.name === REG_AI && !here.length ? "The House's AI committee. No bills yet. " : here.length ? `${plural(here.length, 'bill')}, ` : ''
+    return option('com', c.key, c.name, `<small>${note}${plural(local, 'member')} from Greenville County</small>`) +
+      (here.length ? `<ul class="through">${here.map(b => `<li>${billLink(b.bill)}</li>`).join('')}</ul>` : '') + '</li>'
   }
-  const rest = rows.filter(c => !good(c))
-  $('map-committees').innerHTML = `<ul class="watch">${rows.filter(good).map(row).join('')}</ul>
-<details${rest.some(c => f.committees.includes(c.key)) ? ' open' : ''}><summary>Other ${esc(f.chamber)} committees (${rest.length})</summary>
-<p class="quiet">None has a bill ${f.topic ? 'on this topic' : 'from this list'}.</p><ul class="watch">${rest.map(row).join('')}</ul></details>`
+  const main = c => c.bills || c.name === REG_AI, rest = list.filter(c => !main(c))
+  $('facet-com').innerHTML = `<ul class="watch">${list.filter(main).map(row).join('')}</ul>
+<details class="plain"><summary>Committees with no bills yet (${rest.length})</summary><ul class="watch">${rest.map(row).join('')}</ul></details>`
 }
+
+function drawFacets(f) {
+  for (const box of document.querySelectorAll('#map-facets input')) {
+    const n = data.people.filter(p => matches(p, { ...f, [box.name]: [box.value] })).length
+    box.closest('label').querySelector('.n').textContent = n
+    box.closest('li').classList.toggle('none', !n)
+  }
+  const shared = data.bills.filter(b => b.sponsors.length > 1).length
+  $('how-note').textContent = f.session === 'now' ? `Only ${shared} of the ${data.bills.length} bills for 2027–28 ${shared === 1 ? 'has' : 'have'} cosponsors so far. Last session has more.`
+    : 'Committees are only counted for 2027–28 bills.'
+  for (const [name] of FACETS) $(`facet-${name}`).previousElementSibling.querySelector('span').textContent = f[name].length ? ` (${f[name].length} on)` : ''
+  const on = [...document.querySelectorAll('#map-facets input:checked')]
+  $('map-chips').innerHTML = on.map(b => `<button type="button" data-name="${b.name}" data-value="${esc(b.value)}" aria-label="Remove filter: ${esc(b.dataset.label)}">${esc(b.dataset.label)} <span aria-hidden="true">×</span></button>`).join('')
+  document.querySelector('#map-panel > summary').textContent = on.length ? `Filters (${on.length} on)` : 'Filters'
+}
+
+const linkWords = links => Object.entries(HOW).map(([how, label]) => {
+  const ids = links.filter(l => l.how === how).map(l => l.b.bill)
+  return ids.length && `${label}: ${ids.slice(0, 4).join(', ')}${ids.length > 4 ? ` and ${ids.length - 4} more` : ''}`
+}).filter(Boolean).join('. ')
 
 /* Painting */
 
 function paint() {
+  buildCommittees($('map-filters').elements.chamber.value)
   const f = mapFilters()
-  drawCommittees(f)
+  drawFacets(f)
   const list = mapMatches(f), on = new Set(list.map(p => p.id))
   for (const g of document.querySelectorAll('.seats')) g.style.display = g.dataset.chamber === f.chamber ? '' : 'none'
   for (const [id, el] of shapes) {
     if (id[0] !== f.chamber[0]) continue
     const p = people.get(id)
-    el.setAttribute('class', !on.has(id) ? 'off' : f.color === 'party' ? p.party.toLowerCase() : `s${STEPS.findIndex(([n]) => billsFor(p, f).length >= n)}`)
+    el.setAttribute('class', !on.has(id) ? 'off' : f.color === 'party' ? p.party.toLowerCase() : `s${STEPS.findIndex(([n]) => countBills(linksFor(p, f)) >= n)}`)
   }
   const all = data.people.filter(p => p.chamber === f.chamber).length
   const word = f.chamber === 'Senate' ? 'senators' : 'House members'
-  $('map-count').textContent = list.length === all ? `All ${all} ${word}` : list.length ? `${list.length} of ${all} ${word} highlighted` : 'No one matches. Try fewer filters.'
-  countMore('map')
-  $('map-clear').hidden = !(f.q || f.topic || f.where || f.party || f.county || f.role || f.committees.length)
+  $('map-count').textContent = list.length === all ? `All ${all} ${word}` : list.length ? `${list.length} of ${all} ${word} highlighted` : `No ${word} match. Try fewer filters${f.session === 'now' ? ' or last session' : ''}.`
+  const byBill = f.how.length || f.topic.length || f.words.length || f.session !== 'now'
+  $('map-clear').hidden = !(byBill || Object.keys(TESTS).some(name => f[name].length))
   const key = (c, label) => `<li><i class="${c}"></i>${label}</li>`
   $('map-key').innerHTML = (f.color === 'party' ? key('democrat', 'Democrat') + key('republican', 'Republican')
-    : `<li>${f.committees.length ? 'Bills in the committees you checked' : 'Bills in front of their committees'}:</li>` + STEPS.map(([, l], i) => key(`s${i}`, l)).reverse().join('')) +
-    (list.length < all ? key('off', 'Not a match') : '') + (f.committees.length ? key('lead', 'Chair of a checked committee') : '')
-  $('map-list').innerHTML = list.length ? `<section class="group"><h3>${list.length === all ? 'Everyone on the map' : 'Highlighted on the map'} <span>in district order</span></h3>${list.map(personRow).join('')}</section>` : ''
+    : `<li>${{ intro: 'Bills they introduced', co: 'Bills they cosponsored', front: 'Bills in front of their committees' }[f.how.length === 1 && f.how[0]] || 'Bills they sponsor or have in committee'}:</li>` + STEPS.map(([, l], i) => key(`s${i}`, l)).reverse().join('')) +
+    (list.length < all ? key('off', 'Not a match') : '') + (f.com.length ? key('lead', 'Chair of a checked committee') : '')
+  $('map-list').innerHTML = list.length ? `<section class="group"><h3>${list.length === all ? 'Everyone on the map' : 'Highlighted on the map'} <span>in district order</span></h3>${list.map(p => personRow(p, byBill && linkWords(linksFor(p, f)))).join('')}</section>` : ''
   if (picked && picked[0] !== f.chamber[0]) picked = null
   drawCard(f)
   frame()
@@ -163,7 +198,7 @@ function frame() {
   for (const [id, el] of shapes) {
     if (id[0] !== f.chamber[0] || el.getAttribute('class') === 'off') continue
     const [, x, y, room] = geo[f.chamber][id.slice(1)]
-    const chair = people.get(id).committees.some(c => c.role === 'Chair' && f.committees.includes(`${f.chamber}|${c.name}`))
+    const chair = people.get(id).committees.some(c => c.role === 'Chair' && f.com.includes(`${f.chamber}|${c.name}`))
     if (chair) svg('circle', { class: 'lead', cx: x, cy: y, r: 11 * unit }, g)
     if (chair || (room / unit > 9 && !covered(x, y))) svg('text', { class: chair || id === picked ? 'chair' : `on-${el.getAttribute('class')}`, x, y, 'font-size': 12 * unit, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g, id.slice(1))
   }
@@ -179,11 +214,14 @@ function drawCard(f = mapFilters()) {
   card.hidden = !p
   if (!p) return
   card.classList.toggle('right', geo[p.chamber][p.district][1] < view.x + view.w * .5)
-  const through = billsFor(p, { ...f, committees: [] })
+  const links = linksFor(p, { ...f, com: [], q: '', words: [] })
   card.innerHTML = `<button type="button" id="map-close" aria-label="Close">Close</button>
 <h3>${esc(p.name)}</h3><p>${seat(p)}<br>${esc(p.counties)}</p>
 <p>${p.committees.map(c => `${esc(c.name)}${c.role ? ` (${esc(c.role.toLowerCase())})` : ''}`).join('; ') || 'No committees listed'}${p.ai_role ? `; <b>${esc(p.ai_role)}</b>` : ''}</p>
-${through.length ? `<details><summary>${plural(through.length, 'bill')} ${f.topic ? 'on this topic ' : ''}in front of their committees</summary><ul>${through.map(b => `<li>${billLink(b.bill)}</li>`).join('')}</ul></details>` : `<p>No bills ${f.topic ? 'on this topic' : 'from this list'} in front of their committees.</p>`}
+${links.length ? `<details><summary>${plural(countBills(links), 'matching bill')}</summary>${Object.entries(HOW).map(([how, label]) => {
+    const here = links.filter(l => l.how === how)
+    return here.length ? `<b>${label}</b><ul>${here.map(l => `<li>${billLink(l.b.bill)}</li>`).join('')}</ul>` : ''
+  }).join('')}</details>` : '<p>No matching bills.</p>'}
 <p><a href="#${p.id}"><b>Contact details and notes</b></a></p>`
 }
 
@@ -212,8 +250,7 @@ async function drawMap() {
 
 async function openMap(target) {
   $('map-filters').reset()
-  uncheck()
-  listedFor = picked = null
+  picked = null
   const p = people.get(target), b = [...bills.values()].find(x => x.key === target)
   $('map-filters').elements.chamber.value = (p || b).chamber
   show('map')
@@ -227,7 +264,7 @@ async function openMap(target) {
     drawCard()
   } else {
     wholeState()
-    const box = document.querySelector(`#map-committees input[value="${CSS.escape(`${b.chamber}|${b.committee}`)}"]`)
+    const box = document.querySelector(`#facet-com input[value="${CSS.escape(`${b.chamber}|${b.committee}`)}"]`)
     if (box) box.checked = true
     paint()
   }
@@ -237,17 +274,25 @@ async function openMap(target) {
 
 function setUpMap() {
   const board = $('map-svg'), tip = $('map-tip'), form = $('map-filters')
-  const names = [...new Set(data.people.flatMap(counties))].sort()
-  form.elements.county.insertAdjacentHTML('beforeend', names.map(c => `<option>${esc(c)}</option>`).join(''))
-  form.elements.topic.insertAdjacentHTML('beforeend', [...new Set(data.bills.map(b => b.topic))].sort().map(t => `<option>${esc(t)}</option>`).join(''))
+  for (const p of data.people) {
+    p.who = [p.name, p.party, p.chamber, `district ${p.district}`, p.id, p.home, p.counties, p.ai_role, ...p.committees.map(c => c.name)].join(' ').toLowerCase()
+    p.links = [...[...p.sponsored, ...p.past].map(s => [s.bill, s.lead ? 'intro' : 'co']), ...inFront(p).map(b => [b.bill, 'front'])].map(([id, how]) => {
+      const b = bills.get(id)
+      return { b, how, text: [b.bill, slug(b.bill), b.name, b.topic].join(' ').toLowerCase() }
+    })
+  }
+  buildFacets()
+  const small = matchMedia('(max-width: 820px)'), fold = () => { $('map-panel').open = !small.matches }
+  small.addEventListener('change', fold)
+  fold()
   $('map-go').insertAdjacentHTML('beforeend', Object.keys(AREAS_ON_MAP).map(a => `<option>${a}</option>`).join(''))
 
   form.addEventListener('submit', e => e.preventDefault())
   document.addEventListener('input', e => {
     if (e.target.form !== form || !geo) return
-    if (e.target.name === 'chamber') uncheck()
     paint()
-    if (['where', 'county'].includes(e.target.name)) e.target.value ? zoomTo(mapMatches(mapFilters())) : (wholeState(), frame())
+    const f = mapFilters()
+    if (['furman', 'county'].includes(e.target.name)) f.furman.length || f.county.length ? zoomTo(mapMatches(f)) : (wholeState(), frame())
   })
   $('map-go').addEventListener('change', e => {
     const spot = geo.places[e.target.value]
@@ -257,13 +302,19 @@ function setUpMap() {
   })
   $('map-in').addEventListener('click', () => zoom(.6))
   $('map-out').addEventListener('click', () => zoom(1 / .6))
+  $('map-chips').addEventListener('click', e => {
+    const b = e.target.closest('button')
+    if (!b) return
+    const box = [...form.elements[b.dataset.name]].find(x => x.value === b.dataset.value)
+    box.checked = false
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    ;($('map-chips').querySelector('button') || form.elements.q).focus()
+  })
   $('map-clear').addEventListener('click', () => {
     const { chamber, color } = mapFilters()
     form.reset()
-    uncheck()
     form.elements.chamber.value = chamber
     form.elements.color.value = color
-    listedFor = null
     wholeState()
     paint()
   })
@@ -288,8 +339,8 @@ function setUpMap() {
     const id = e.target.dataset?.seat, p = people.get(id)
     tip.hidden = !p || e.pointerType === 'touch'
     if (tip.hidden) return
-    const n = billsFor(p, mapFilters()).length
-    tip.replaceChildren(...[[p.name, 'b'], [seat(p), 'span'], [p.counties, 'span'], [`${plural(n, 'bill')} in front of their committees`, 'span']].map(([t, tag]) => {
+    const n = countBills(linksFor(p, mapFilters()))
+    tip.replaceChildren(...[[p.name, 'b'], [seat(p), 'span'], [p.counties, 'span'], [plural(n, 'matching bill'), 'span']].map(([t, tag]) => {
       const el = document.createElement(tag)
       el.textContent = t
       return el
