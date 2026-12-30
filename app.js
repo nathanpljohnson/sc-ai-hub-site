@@ -19,8 +19,9 @@ const slug = id => id.replace('.', '')
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const nice = iso => new Date(iso + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const fresh = () => ({ people: {}, bills: {}, tasks: [] })
+let pendingTasks = []
 
-let data, people, bills, state = load()
+let data, people, bills, recentBills, state = load()
 
 function clean(raw) {
   const s = fresh()
@@ -276,6 +277,46 @@ ${next.queue.slice(0, 6).map(p => personRow(p)).join('')}
 <div>${esc(m.next) || '<span>No next step yet</span>'}</div></div>`
     }).join('')}</section>` : ''
   }).join('') : ''
+}
+
+function drawOverview() {
+  const date = today()
+  const savedPeople = data.people.filter(p => state.people[p.code])
+  const meetings = savedPeople.filter(p => state.people[p.code].status === 'Meeting set')
+    .sort((a, b) => state.people[a.code].date.localeCompare(state.people[b.code].date))
+  const upcoming = meetings.filter(p => state.people[p.code].date >= date)
+  const needsAttention = savedPeople.filter(p => {
+    const entry = state.people[p.code]
+    return entry.status === 'Follow up' || (entry.status === 'Meeting set' && (!entry.date || entry.date < date))
+  })
+  const due = state.tasks.filter(t => !t.done && t.due && t.due <= date)
+    .sort((a, b) => a.due.localeCompare(b.due))
+  const personLink = p => `<a href="#${p.id}">${esc(p.name)}</a>`
+  const lines = [
+    ...due.map(t => `<li><strong>${esc(t.text)}</strong><span>${t.due < date ? 'Overdue' : 'Due today'} · ${nice(t.due)}</span></li>`),
+    ...needsAttention.map(p => {
+      const entry = state.people[p.code]
+      const status = entry.status === 'Follow up' ? 'Follow up' : entry.date ? 'Past meeting · update status' : 'Meeting needs a date'
+      return `<li>${personLink(p)}<span>${status}${entry.next ? ' · ' + esc(entry.next) : ''}</span></li>`
+    }),
+  ]
+  $('attention-list').innerHTML = lines.length ? `<ul class="overview-list">${lines.join('')}</ul>` :
+    '<p class="quiet">Nothing needs attention right now. Due to-dos and outreach marked Follow up will appear here.</p>'
+  $('upcoming-list').innerHTML = upcoming.length ? `<ul class="overview-list">${upcoming.map(p => {
+    const entry = state.people[p.code]
+    return `<li>${personLink(p)}<span>${nice(entry.date)}${entry.next ? ' · ' + esc(entry.next) : ''}</span></li>`
+  }).join('')}</ul>` : '<p class="quiet">No upcoming meetings recorded. Set a legislator’s status to Meeting set and enter a date to add one here.</p>'
+  $('manage-meetings').hash = meetingsOn() ? 'work' : 'mine'
+  $('activity-date').textContent = `Bill records checked ${nice(data.bills_checked)}.`
+  $('activity-list').innerHTML = recentBills.length ? `<ul class="overview-list">${recentBills.map(({ bill, date, action }) =>
+    `<li>${billLink(bill.bill)}<span><time datetime="${date}">${nice(date)}</time> · ${esc(action)}</span></li>`).join('')}</ul>` :
+    '<p class="quiet">No dated bill activity is available.</p>'
+  drawTasks()
+}
+
+function drawTasks() {
+  $('task-import').hidden = !pendingTasks.length
+  $('task-import-list').innerHTML = pendingTasks.map(text => `<li>${esc(text)}</li>`).join('')
   const order = state.tasks.map((t, i) => [t, i]).sort(([a], [b]) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'))
   $('task-empty').hidden = order.length > 0
   $('tasks').innerHTML = order.map(([t, i]) => `<li class="${t.done ? 'done' : ''}"><label><input type="checkbox" data-task="${i}"${t.done ? ' checked' : ''}><span>${esc(t.text)}${t.due ? `<small>Due ${nice(t.due)}</small>` : ''}</span></label><button type="button" data-remove="${i}" aria-label="Delete task: ${esc(t.text)}">Delete</button></li>`).join('')
@@ -283,7 +324,7 @@ ${next.queue.slice(0, 6).map(p => personRow(p)).join('')}
 
 /* Moving around */
 
-const draw = { work: drawWork, map: drawMap, people: drawPeople, laws: drawLaws }
+const draw = { overview: drawOverview, work: drawWork, map: drawMap, people: drawPeople, laws: drawLaws }
 
 function show(view) {
   for (const v of Object.keys(draw)) $(`view-${v}`).hidden = v !== view
@@ -312,11 +353,26 @@ function route() {
   }
   const on = meetingsOn()
   document.querySelector('nav [href="#work"]').hidden = !on
+  if (id.startsWith('add-tasks=')) {
+    try {
+      const items = JSON.parse(decodeURIComponent(id.slice('add-tasks='.length)))
+      if (!Array.isArray(items) || !items.length || items.length > 10 ||
+        items.some(item => typeof item !== 'string' || !item.trim() || item.length > 300)) throw new Error('Invalid tasks')
+      pendingTasks = [...new Set(items.map(item => item.trim()))]
+    } catch {
+      warn('This to-do link is invalid.')
+    }
+    history.replaceState(null, '', '#overview')
+    show('overview')
+    if (pendingTasks.length) $('task-import-heading').focus()
+    return
+  }
+  pendingTasks = []
   const spot = id.startsWith('map/') && id.slice(4)
   if (people.has(spot) || [...bills.values()].some(b => b.kind === 'now' && b.key === spot)) openMap(spot)
   else if (people.has(id)) openRow('people', `#people-list [data-person="${id}"]`)
   else if ([...bills.values()].some(b => b.key === id)) openRow('laws', `[data-bill="${id}"]`)
-  else show(draw[id] && (on || id !== 'work') ? id : on ? 'work' : 'map')
+  else show(draw[id] && (on || id !== 'work') ? id : 'overview')
 }
 
 document.addEventListener('toggle', e => {
@@ -351,7 +407,30 @@ document.addEventListener('change', e => {
   else if (task) state.tasks[task].done = e.target.checked
   else return
   save()
-  drawWork()
+  if (status) drawWork()
+  else {
+    drawOverview()
+    $('tasks').querySelector(`[data-task="${task}"]`)?.focus()
+  }
+})
+
+$('dismiss-imported-tasks').addEventListener('click', () => {
+  pendingTasks = []
+  drawTasks()
+  $('task-text').focus()
+})
+
+$('add-imported-tasks').addEventListener('click', () => {
+  const newTasks = pendingTasks.filter(text => !state.tasks.some(task => task.text === text))
+  state.tasks.push(...newTasks.map(text => ({ text, due: '', done: false })))
+  if (newTasks.length && !save()) {
+    state.tasks.splice(-newTasks.length)
+    return
+  }
+  pendingTasks = []
+  drawOverview()
+  $('task-status').textContent = newTasks.length ? `Added ${plural(newTasks.length, 'to-do')}.` : 'These to-dos are already on your list.'
+  $('task-text').focus()
 })
 
 document.addEventListener('click', e => {
@@ -372,7 +451,7 @@ document.addEventListener('click', e => {
     if (!confirm('Delete this task?')) return
     state.tasks.splice(b.dataset.remove, 1)
     save()
-    drawWork()
+    drawOverview()
     $('task-text').focus()
   } else if (b.dataset.mark) {
     const code = b.dataset.code
@@ -382,7 +461,7 @@ document.addEventListener('click', e => {
     document.querySelector('#next h2')?.scrollIntoView({ block: 'nearest' })
   } else if (b.id === 'hide-meetings') {
     localStorage.removeItem(MEETINGS)
-    location.hash = 'map'
+    location.hash = 'overview'
   } else if (b.id === 'all-greenville') {
     $('people-filters').reset()
     $('people-filters').elements.where.value = 'greenville'
@@ -403,7 +482,7 @@ $('task-form').addEventListener('submit', e => {
   state.tasks.push({ text, due: $('task-due').value, done: false })
   save()
   e.target.reset()
-  drawWork()
+  drawOverview()
   $('task-text').focus()
 })
 
@@ -426,7 +505,7 @@ $('import').addEventListener('change', async e => {
   if (has && !confirm('Replace the notes and tasks in this browser with the backup?')) return
   state = clean(raw)
   save()
-  drawWork()
+  drawOverview()
 })
 
 for (const v of ['people', 'laws']) {
@@ -437,6 +516,7 @@ window.addEventListener('storage', e => {
   if (e.key !== KEY) return
   state = load()
   if (!$('view-work').hidden) drawWork()
+  if (!$('view-overview').hidden) drawOverview()
 })
 
 async function start() {
@@ -450,6 +530,13 @@ async function start() {
   } finally {
     $('loading').hidden = true
   }
+  recentBills = data.bills.flatMap(bill => {
+    const match = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\s+(.+)$/.exec(bill.last_action)
+    if (!match) return []
+    const [, month, day, year, action] = match
+    const date = `${year.length === 2 ? '20' + year : year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+    return [{ bill, date, action }]
+  }).sort((a, b) => b.date.localeCompare(a.date) || a.bill.bill.localeCompare(b.bill.bill, 'en', { numeric: true })).slice(0, 5)
   const all = [...data.bills.map(b => ({ ...b, kind: 'now', key: slug(b.bill) })),
     ...data.past.map(b => ({ ...b, topic: TOPICS[b.topic] || b.topic, kind: b.outcome.startsWith('Became law') ? 'law' : 'dead', key: 'old-' + slug(b.bill), chamber: b.bill[0] === 'S' ? 'Senate' : 'House' }))]
   bills = new Map(all.map(b => [b.bill, b]))

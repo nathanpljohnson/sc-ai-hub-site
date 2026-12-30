@@ -102,7 +102,6 @@ summary div > span { display: block; color: var(--soft); font-size: .9rem; overf
 .saved { color: var(--soft); font-size: .875rem; min-height: 1.4em; margin: 0; }
 .body .chips { display: flex; flex-wrap: wrap; gap: .1rem .9rem; }
 
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 4rem; padding-top: 2.75rem; }
 #pipeline:not(:empty) { margin-bottom: 3.25rem; }
 #pipeline .group { margin-top: 1.25rem; }
 #queue > .quiet { margin: .5rem 0 .75rem; }
@@ -193,7 +192,7 @@ footer { border-top: 1px solid var(--rule); padding: 1.25rem 0 2.5rem; font-size
 footer p { max-width: 50rem; margin: .5rem 0; }
 
 @media (max-width: 820px) {
-  .cols, .body, .mapcols { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .body, .mapcols { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   #map-panel > summary { display: list-item; border: 1px solid var(--field); border-radius: 2px; padding: .6rem .8rem; }
   #map-panel[open] > summary { margin-bottom: 1rem; }
   .mapcols { gap: 1rem; }
@@ -217,4 +216,27 @@ footer p { max-width: 50rem; margin: .5rem 0; }
 @media (max-width: 520px) {
   .tools label:first-child { flex: 1 1 10rem; width: auto; }
   .form { grid-template-columns: minmax(0, 1fr); }
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+}
+.overview-section { margin-top: 1.7rem; }
+.overview-section + .overview-section { margin-top: 2.4rem; }
+.overview-section h2 { font: 400 clamp(1.5rem, 3vw, 2rem)/1.15 var(--display); text-align: start; }
+.section-line { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; }
+.overview-list { margin-top: .5rem; }
+.overview-list li { border-bottom: 1px solid var(--rule); padding: .65rem 0; overflow-wrap: anywhere; }
+.overview-list a { font-weight: 650; }
+.overview-list span { display: block; font-size: .875rem; color: var(--soft); }
+#task-import { margin-top: 1rem; padding: 1rem; background: var(--pale); }
+#task-import-list { list-style: disc; padding-left: 1.25rem; margin: .6rem 0; overflow-wrap: anywhere; }
+#task-import .actions { align-items: center; }
+#task-status:empty { display: none; }
+.meeting-lists { padding-top: 2rem; }
+@media (max-width: 720px) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  nav { justify-content: flex-start; gap: .15rem clamp(.7rem, 3vw, 1.2rem); }
 }

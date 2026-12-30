@@ -9,13 +9,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
-<link rel="stylesheet" href="style.css?v=field-guide-1">
+<link rel="stylesheet" href="style.css?v=project-overview-1">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-<a class="wordmark" href="#map">South Carolina <span>Policy Hub</span></a>
+<a class="wordmark" href="#overview">South Carolina <span>Policy Hub</span></a>
 <nav aria-label="Sections">
+<a href="#overview">Overview</a>
 <a href="#work" hidden>Meetings</a>
 <a href="#map">Map</a>
 <a href="#people">Legislators</a>
@@ -27,16 +28,33 @@
 <noscript><p class="wrap">Enable JavaScript to explore the map and bill index.</p></noscript>
 <p id="alert" class="wrap" role="alert" hidden></p>
 
-<section id="view-work" hidden>
-<header class="wrap view-head"><div><h1>Meetings</h1><p>Your outreach, notes, and tasks for this project.</p></div></header>
-<div id="next"></div>
-<div class="wrap cols">
+<section id="view-overview" class="wrap" hidden>
+<header class="view-head"><div><h1>Project overview</h1><p>Outreach and bill activity for the South Carolina SI policy project.</p></div></header>
+<div class="overview-grid">
 <div>
-<div id="pipeline"></div>
-<div id="queue"></div>
+<section class="overview-section" aria-labelledby="attention-heading">
+<h2 id="attention-heading">Needs your attention</h2>
+<div id="attention-list"></div>
+</section>
+<section class="overview-section" aria-labelledby="upcoming-heading">
+<div class="section-line"><h2 id="upcoming-heading">Upcoming meetings</h2><a href="#mine" id="manage-meetings">Open Meetings</a></div>
+<div id="upcoming-list"></div>
+</section>
+<section class="overview-section" aria-labelledby="activity-heading">
+<div class="section-line"><h2 id="activity-heading">Recent bill activity</h2><a href="#laws">All bills</a></div>
+<p class="quiet" id="activity-date"></p>
+<div id="activity-list"></div>
+</section>
 </div>
-<aside>
-<h2>To do</h2>
+<section class="overview-section" aria-labelledby="tasks-heading">
+<h2 id="tasks-heading">General to-dos</h2>
+<p class="quiet">Saved in this browser.</p>
+<div id="task-import" hidden>
+<h3 id="task-import-heading" tabindex="-1">To-dos from your link</h3>
+<ul id="task-import-list"></ul>
+<div class="actions"><button class="btn" type="button" id="add-imported-tasks">Add these to-dos</button><button type="button" id="dismiss-imported-tasks">Dismiss</button></div>
+</div>
+<p id="task-status" class="quiet" role="status"></p>
 <form id="task-form">
 <label>New task<input id="task-text" required maxlength="300" autocomplete="off"></label>
 <label>Due (optional)<input id="task-due" type="date"></label>
@@ -48,8 +66,16 @@
 <p class="quiet">Your notes and tasks are saved only in this browser. They are not on the website, so nobody with the link can see them. Download a backup to keep them safe or move them to another device.</p>
 <p class="actions"><button type="button" id="export">Download backup</button> <label class="file">Restore backup<input id="import" type="file" accept="application/json,.json"></label></p>
 </details>
-<button type="button" id="hide-meetings">Hide this page in this browser</button>
-</aside>
+</section>
+</div>
+</section>
+
+<section id="view-work" hidden>
+<header class="wrap view-head"><div><h1>Meetings</h1><p>Your outreach and meeting notes for this project.</p></div><div class="actions"><a href="#overview">Overview and to-dos</a><button type="button" id="hide-meetings">Hide Meetings tab</button></div></header>
+<div id="next"></div>
+<div class="wrap meeting-lists">
+<div id="pipeline"></div>
+<div id="queue"></div>
 </div>
 </section>
 
@@ -132,7 +158,7 @@
 <p id="dates"></p>
 <p>Bill summaries are a plain-English reading of each bill, not legal advice. Members, committees, sponsors and status come from <a href="https://www.scstatehouse.gov">scstatehouse.gov</a>. See also the public <a href="https://nathanpljohnson.github.io/sc-ai-bill-tracker/">South Carolina SI Bill Tracker</a>.</p>
 </div></footer>
-<script src="map.js?v=field-guide-1"></script>
-<script src="app.js?v=field-guide-1"></script>
+<script src="map.js?v=project-overview-1"></script>
+<script src="app.js?v=project-overview-1"></script>
 </body>
 </html>
