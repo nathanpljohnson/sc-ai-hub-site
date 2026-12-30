@@ -3,7 +3,7 @@ const STEPS = [[10, '10 or more'], [5, '5 to 9'], [1, '1 to 4'], [0, 'None']]
 const AREAS_ON_MAP = { Greenville: 620, Spartanburg: 620, Columbia: 620, Charleston: 700, 'Myrtle Beach': 700, 'Rock Hill': 620 }
 const EDGE = 60
 
-let geo, view, picked, listedFor
+let geo, loading, view, picked, listedFor
 const shapes = new Map()
 const counties = p => p.counties.split(/, | & /).filter(Boolean)
 
@@ -192,18 +192,21 @@ function pick(id) {
   frame()
 }
 
-async function drawMap() {
-  if (!geo) {
-    try {
-      const r = await fetch('map.json')
-      if (!r.ok) throw new Error(r.status)
-      geo = await r.json()
-    } catch {
-      return warn("The map didn't load. Check your connection and reload the page.")
-    }
+async function loadMap() {
+  try {
+    const r = await fetch('map.json')
+    if (!r.ok) throw new Error(r.status)
+    geo = await r.json()
     buildMap()
+  } catch {
+    loading = null
+    warn("The map didn't load. Check your connection and reload the page.")
   }
-  paint()
+}
+
+async function drawMap() {
+  await (loading ??= loadMap())
+  if (geo) paint()
 }
 
 async function openMap(target) {
