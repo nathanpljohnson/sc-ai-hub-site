@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SC AI Project Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@500;700&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>SC AI Project Hub</h1>
+<nav aria-label="Sections">
+<a href="#work">My work</a>
+<a href="#map">Map</a>
+<a href="#people">Legislators</a>
+<a href="#laws">Laws and bills</a>
+</nav>
+</div></header>
+<main class="wrap">
+<p id="alert" role="alert" hidden></p>
+
+<section id="view-work" hidden>
+<div class="cols">
+<div>
+<h2>Meetings and outreach</h2>
+<div id="pipeline"></div>
+</div>
+<aside>
+<h2>To do</h2>
+<form id="task-form">
+<label>New task<input id="task-text" required maxlength="300" autocomplete="off"></label>
+<label>Due (optional)<input id="task-due" type="date"></label>
+<button class="btn">Add task</button>
+</form>
+<ul id="tasks"></ul>
+<h2>Backup</h2>
+<p class="quiet">Your notes and tasks are saved only in this browser. They are not on the website, so nobody with the link can see them. Download a backup to keep them safe or move them to another device.</p>
+<p class="actions"><button type="button" id="export">Download backup</button> <label class="file">Restore backup<input id="import" type="file" accept="application/json,.json"></label></p>
+</aside>
+</div>
+</section>
+
+<section id="view-map" hidden>
+<h2>District map</h2>
+<form class="filters" id="map-filters" role="search">
+<fieldset><legend>Districts</legend><label><input type="radio" name="chamber" value="Senate" checked>Senate</label><label><input type="radio" name="chamber" value="House">House</label></fieldset>
+<label>Search<input type="search" name="q" placeholder="name, district, H.3569"></label>
+<label>Bill topic<select name="topic"><option value="">All topics</option></select></label>
+<label>Location<select name="where"><option value="">Whole state</option>
+<option value="furman">Represents Furman</option>
+<option value="near">Within 10 miles of Furman</option>
+<option value="around">Within 20 miles of Furman</option>
+<option value="greenville">Greenville County</option></select></label>
+<label>County<select name="county"><option value="">All counties</option></select></label>
+<label>Party<select name="party"><option value="">All</option><option>Democrat</option><option>Republican</option></select></label>
+<label>Role<select name="role"><option value="">Anyone</option><option value="chair">Chairs and vice chairs</option><option value="committee">On an AI committee now</option><option value="sponsor">Sponsors a 2027 bill here</option><option value="mine">On my list</option></select></label>
+<label>Color by<select name="color"><option value="bills">Number of bills</option><option value="party">Party</option></select></label>
+</form>
+<p class="count"><span id="map-count" aria-live="polite"></span> <button type="button" id="map-clear" hidden>Clear filters</button></p>
+<div class="mapcols">
+<div class="side"><h3>Committees to watch</h3>
+<p class="quiet">Most bills first. Check one to highlight its members' districts and see its bills.</p>
+<div id="map-committees"></div></div>
+<div class="stage">
+<div class="tools"><label>Zoom to<select id="map-go"><option value="">Choose an area</option><option>Whole state</option></select></label><button type="button" id="map-in" aria-label="Zoom in">+</button><button type="button" id="map-out" aria-label="Zoom out">−</button></div>
+<div class="board"><svg id="map-svg" role="img" aria-label="Map of South Carolina legislative districts. The same members are listed below the map."></svg>
+<div id="map-tip" hidden></div><div id="map-card" hidden></div></div>
+<ul id="map-key"></ul>
+</div>
+</div>
+<div id="map-list"></div>
+<p class="quiet">District lines come from the U.S. Census Bureau. Thin dark lines are counties.</p>
+</section>
+
+<section id="view-people" hidden>
+<h2>Legislators</h2>
+<form class="filters" id="people-filters" role="search">
+<label class="grow">Search<input type="search" name="q" placeholder="name, county, district, H.3569"></label>
+<label>Sort into<select name="group">
+<option value="area">Near Furman</option>
+<option value="chamber">Chamber</option>
+<option value="committee">Committee</option>
+<option value="county">County</option>
+<option value="party">Party</option>
+<option value="none">A to Z</option>
+</select></label>
+<label>Location<select name="where">
+<option value="">Whole state</option>
+<option value="furman">Represents Furman</option>
+<option value="near">Within 10 miles of Furman</option>
+<option value="around">Within 20 miles of Furman</option>
+<option value="greenville">Greenville County</option>
+</select></label>
+<label>Chamber<select name="chamber"><option value="">Both</option><option>House</option><option>Senate</option></select></label>
+<label>Committee<select name="committee"><option value="">All committees</option></select></label>
+<label>Party<select name="party"><option value="">All</option><option>Democrat</option><option>Republican</option></select></label>
+<label>AI role<select name="ai"><option value="">Anyone</option><option value="committee">On an AI committee now</option><option value="sponsor">Sponsors a 2027 bill here</option><option value="past">Sponsored one last session</option></select></label>
+</form>
+<p class="count"><span id="people-count" aria-live="polite"></span> <button type="button" id="people-clear" hidden>Clear filters</button></p>
+<div id="people-list"></div>
+<p class="quiet" id="people-note"></p>
+</section>
+
+<section id="view-laws" hidden>
+<h2>Laws and bills</h2>
+<form class="filters" id="laws-filters" role="search">
+<label class="grow">Search<input type="search" name="q" placeholder="chatbot, S.66, Judiciary"></label>
+<label>Show<select name="kind"><option value="">Everything</option><option value="law">Already law</option><option value="now">Filed for 2027–28</option><option value="dead">Didn't pass last session</option></select></label>
+<label>Topic<select name="topic"><option value="">All topics</option></select></label>
+<label>Chamber<select name="chamber"><option value="">Both</option><option>House</option><option>Senate</option></select></label>
+<label>Committee<select name="committee"><option value="">All committees</option></select></label>
+</form>
+<p class="count"><span id="laws-count" aria-live="polite"></span> <button type="button" id="laws-clear" hidden>Clear filters</button></p>
+<div id="laws-list"></div>
+</section>
+</main>
+<footer><div class="wrap">
+<p id="dates"></p>
+<p>Bill summaries are a plain-English reading of each bill, not legal advice. Members, committees, sponsors and status come from <a href="https://www.scstatehouse.gov">scstatehouse.gov</a>. See also the public <a href="https://nathanpljohnson.github.io/sc-ai-bill-tracker/">South Carolina AI Bill Tracker</a>.</p>
+</div></footer>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
